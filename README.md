@@ -114,7 +114,19 @@ enigma2-live-translate/
 
 - Ensure ports **UDP 9876** (subtitles) and **UDP 9877** (control) are allowed on your local network between the server and the receiver.
 - Tested on **Dell OptiPlex (Intel Core i5-8500T, 16 GB RAM, Debian)** and **Amiko Viper 4K (Enigma2)**.
-- 
+
+---
+
+## ⚠️ Disclaimer
+
+> [!WARNING]
+> - This is a **DIY hobby project**, provided **for educational and experimental purposes only** and distributed **"AS IS"**, without warranty of any kind, express or implied.
+> - Installing it involves **root access** to your receiver and server. A wrong change may cause crashes, data loss, interrupted recordings or a receiver that needs reflashing.
+> - Credentials are stored in **plain text** and control traffic is meant for a **trusted local network only**. Do not expose these ports to the internet.
+> - Speech recognition and machine translation **can be inaccurate, delayed or missing**. Do not rely on the subtitles for emergency, medical, legal or other critical information.
+> - You are responsible for making sure your use complies with **local laws, broadcaster rights and the terms of your TV provider**.
+> - This project is **not affiliated with or endorsed by** Amiko, the Enigma2 developers, Faster-Whisper or Argos Translate.
+> - To the extent permitted by law, the author **is not liable** for any damage or loss resulting from the use or misuse of this project. **You use it at your own risk.**
 ---
 
 ## 📄 License
