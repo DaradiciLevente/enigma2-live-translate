@@ -1,0 +1,16 @@
+[Unit]
+Description=Enigma2 Live Translate Server (faster-whisper + argostranslate)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=YOUR_USER
+WorkingDirectory=/home/YOUR_USER/enigma_translate
+ExecStart=/home/YOUR_USER/enigma_translate/venv/bin/python -u /home/YOUR_USER/enigma_translate/live_translate_server.py
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
