@@ -121,7 +121,7 @@ enigma2-live-translate/
 
 *Made with passion for makers, DIY enthusiasts and smart-home fans.*
 
-**Created by [Levente Daradici](https://github.com/DaradiciLevente)** 🚀
+**Created by [Levente Daradici](https://github.com/DaradiciLevente?tab=repositories)** 🚀
 
 ⭐ If this project was useful to you, consider giving it a star!
 
