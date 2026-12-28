@@ -1,0 +1,116 @@
+# enigma2-live-translate
+
+Local, real-time live subtitling and translation for **Enigma2** receivers (tested on Amiko Viper 4K) using **Faster-Whisper** and **Argos Translate**. Runs 100% locally on your home server — **no cloud, no API keys, no subscriptions**.
+
+## Features
+
+- **7 Target Languages:** Romanian (`ro`), Hungarian (`hu`), English (`en`), German (`de`), Italian (`it`), French (`fr`), and Polish (`pl`).
+- **Auto Language Detection:** Automatically detects the spoken source language on any TV channel.
+- **Dynamic Switching via Remote:** Change subtitle language on the fly while watching without closing the plugin:
+  - **Yellow button:** Opens the language selection menu.
+  - **Green button:** Cycles directly to the next language.
+  - **OK / Exit:** Stops live translation and releases the tuner.
+- **Low-Latency Streaming:** Reads the latest audio chunk directly via `ffmpeg` (`s16le`, 16 kHz) and discards stale buffers to stay synchronized.
+- **Automatic Channel Tracking:** Detects channel changes via Enigma2 WebIF and reconnects automatically.
+- **Lightweight Local Architecture:** Runs on CPU (`int8` quantization) via `systemd` service.
+
+## Architecture
+
+```text
+[ Enigma2 Receiver ]  --- HTTP Stream (:8001) --->  [ Debian Server ]
+   (LiveTranslate)    <-- Subtitles UDP (:9876) ---   (ffmpeg + Faster-Whisper + Argos Translate)
+                      --- Control UDP (:9877) ---->
+```
+
+## Project Structure
+
+```text
+enigma2-live-translate/
+├── server/
+│   ├── live_translate_server.py
+│   └── enigma-translate.service
+├── enigma2-plugin/
+│   └── LiveTranslate/
+│       └── plugin.py
+└── README.md
+```
+
+## Installation
+
+### 1. Server Setup (Debian / Ubuntu)
+
+1. Install system dependencies:
+   ```bash
+   sudo apt update && sudo apt install -y ffmpeg python3 python3-venv python3-pip
+   ```
+
+2. Create a project directory and virtual environment:
+   ```bash
+   mkdir -p ~/enigma_translate && cd ~/enigma_translate
+   python3 -m venv venv
+   source venv/bin/activate
+   pip install --upgrade pip
+   pip install faster-whisper argostranslate numpy requests torch
+   ```
+
+3. Download the required **Argos Translate** language packs (`en -> ro`, `hu`, `de`, `it`, `fr`, `pl`):
+   ```bash
+   python3 -c '
+   import argostranslate.package
+   argostranslate.package.update_package_index()
+   available = argostranslate.package.get_available_packages()
+   for code in ["ro", "hu", "de", "it", "fr", "pl"]:
+       pkg = next((p for p in available if p.from_code == "en" and p.to_code == code), None)
+       if pkg:
+           print(f"Installing en -> {code}...")
+           argostranslate.package.install_from_path(pkg.download())
+   '
+   ```
+
+4. Copy `server/live_translate_server.py` to `~/enigma_translate/` and edit the configuration block at the top:
+   ```python
+   BOX_IP = "192.168.1.XXX"       # Your Enigma2 receiver IP
+   BOX_USER = "root"              # WebIF / SSH user
+   BOX_PASS = "YOUR_PASSWORD"     # WebIF / SSH password
+   ```
+
+5. Install and enable the `systemd` service:
+   - Copy `server/enigma-translate.service` to `/etc/systemd/system/enigma-translate.service`.
+   - Replace `YOUR_USER` with your Linux username.
+   - Start the service:
+     ```bash
+     sudo systemctl daemon-reload
+     sudo systemctl enable --now enigma-translate.service
+     ```
+
+### 2. Enigma2 Plugin Setup
+
+1. Create the plugin folder on your receiver:
+   ```bash
+   mkdir -p /usr/lib/enigma2/python/Plugins/Extensions/LiveTranslate
+   ```
+2. Copy `enigma2-plugin/LiveTranslate/plugin.py` into that folder and update `SERVER_IP` to your Debian server's IP address.
+3. Restart Enigma2:
+   ```bash
+   killall -9 enigma2
+   ```
+
+## Monitoring & Troubleshooting
+
+- **Live translation logs and latency:**
+  ```bash
+  journalctl -u enigma-translate.service -f -o cat | grep -E "^[(RO|HU|EN|DE|IT|FR|PL|CMD)]"
+  ```
+- **Check CPU & RAM usage (Whisper + ffmpeg):**
+  ```bash
+  systemd-cgtop -m
+  ```
+- **Restart the backend service:**
+  ```bash
+  sudo systemctl restart enigma-translate.service
+  ```
+
+## Notes
+
+- Ensure ports **UDP 9876** (subtitles) and **UDP 9877** (control) are allowed on your local network between the server and the receiver.
+- Tested on **Dell OptiPlex (Intel Core i5-8500T, 16 GB RAM, Debian)** and **Amiko Viper 4K (Enigma2)**.
