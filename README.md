@@ -114,6 +114,12 @@ enigma2-live-translate/
 
 - Ensure ports **UDP 9876** (subtitles) and **UDP 9877** (control) are allowed on your local network between the server and the receiver.
 - Tested on **Dell OptiPlex (Intel Core i5-8500T, 16 GB RAM, Debian)** and **Amiko Viper 4K (Enigma2)**.
+- 
+---
+
+## 📄 License
+
+Distributed under the **MIT License**. See the [`LICENSE`](LICENSE) file for details.
 
 ---
 
