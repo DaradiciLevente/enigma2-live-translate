@@ -6,7 +6,7 @@ from Components.ActionMap import ActionMap
 from Plugins.Plugin import PluginDescriptor
 from enigma import eTimer
 
-SERVER_IP = "192.168.1.YYY"  # IP-ul serverului Debian
+SERVER_IP = "192.168.1.200"  # <-- IP-ul serverului Debian / Linux
 CTRL_UDP_PORT = 9877
 SUB_UDP_PORT = 9876
 
@@ -23,8 +23,8 @@ LANG_LABELS = {code: name for name, code in LANG_LIST}
 
 class LiveTranslateScreen(Screen):
     skin = """
-    <screen name="LiveTranslateScreen" position="40,610" size="1200,110" backgroundColor="#10000000" flags="wfNoBorder">
-        <widget name="subtitle" position="20,5" size="1160,100" font="Regular;36" halign="center" valign="center" foregroundColor="#FFFFFF" transparent="1" />
+    <screen name="LiveTranslateScreen" position="40,610" size="1200,110" backgroundColor="transparent" flags="wfNoBorder">
+        <widget name="subtitle" position="20,5" size="1160,100" font="Regular;36" halign="center" valign="center" foregroundColor="#FFFFFF" backgroundColor="#10000000" transparent="0" />
     </screen>
     """
 
@@ -64,6 +64,7 @@ class LiveTranslateScreen(Screen):
         self.target_lang = new_lang
         label = LANG_LABELS.get(new_lang, new_lang.upper())
         self["subtitle"].setText(f"[ {label} ]")
+        self["subtitle"].show()
         self.send_cmd(f"START:{self.target_lang}")
 
     def cycle_language(self):
@@ -96,7 +97,12 @@ class LiveTranslateScreen(Screen):
             except Exception:
                 break
         if latest_text is not None:
-            self["subtitle"].setText(latest_text)
+            if latest_text.strip():
+                self["subtitle"].setText(latest_text)
+                self["subtitle"].show()
+            else:
+                self["subtitle"].setText("")
+                self["subtitle"].hide()
 
     def close_plugin(self):
         self.send_cmd("STOP")
