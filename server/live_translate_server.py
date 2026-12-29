@@ -12,14 +12,14 @@ import requests
 from faster_whisper import WhisperModel
 
 # --- CONFIGURARE ---
-BOX_IP = "192.168.1.XXX"       # IP-ul receptorului Enigma2
-BOX_USER = "root"              # Utilizatorul WebIF / SSH al receptorului
-BOX_PASS = "PAROLA_RECEPTOR"   # Parola receptorului Enigma2
+BOX_IP = "192.168.1.100"       # IP-ul receiverului Enigma2
+BOX_USER = "root"              # User OpenWebif / Stream
+BOX_PASS = "PAROLA_TA"         # Parola OpenWebif / Stream
 SUB_UDP_PORT = 9876            # Portul pe care ascultă pluginul Enigma2 (subtitrări)
 CTRL_UDP_PORT = 9877           # Portul pe care ascultă serverul Debian (comenzi START/STOP)
-SOURCE_LANG = None             # None = auto-detect; pune "de", "en", "fr", "ru" pentru viteză maximă
-TARGET_LANG = "ro"             # Limba implicită dacă vine comanda START fără limbă
-CHUNK_SECONDS = 3.5
+SOURCE_LANG = None             # None = auto-detect (blocat o singură dată per canal)
+TARGET_LANG = "ro"
+CHUNK_SECONDS = 5
 SAMPLE_RATE = 16000
 CHANNEL_CHECK_INTERVAL = 2.5
 # -------------------
@@ -184,6 +184,7 @@ def main():
             )
             reader_thread.start()
 
+            detected_lang = SOURCE_LANG
             try:
                 while active:
                     if latest_ref and latest_ref != current_ref:
@@ -211,9 +212,23 @@ def main():
                     t0 = time.time()
                     audio_np = np.frombuffer(raw_audio, dtype=np.int16).astype(np.float32) / 32768.0
                     segments, info = model.transcribe(
-                        audio_np, language=SOURCE_LANG, task="translate", beam_size=1, vad_filter=False, condition_on_previous_text=False, temperature=0.0, compression_ratio_threshold=2.0, no_speech_threshold=0.6
+                        audio_np,
+                        language=detected_lang,
+                        task="translate",
+                        beam_size=2,
+                        vad_filter=True,
+                        vad_parameters=dict(min_silence_duration_ms=500),
+                        condition_on_previous_text=False,
+                        temperature=0.0,
+                        compression_ratio_threshold=2.0,
+                        no_speech_threshold=0.45,
                     )
                     text = " ".join(seg.text.strip() for seg in segments).strip()
+                    if any(b in text.lower() for b in ("thank you for watching", "thanks for watching", "see you next time", "subtitles by", "translated by", "please subscribe", "like and subscribe")) and len(text) < 80:
+                        text = ""
+                    if detected_lang is None and text and getattr(info, "language_probability", 0) >= 0.70:
+                        detected_lang = info.language
+                        print(f"[INFO] Limbă sursă detectată și blocată: {detected_lang.upper()} ({info.language_probability:.0%})", flush=True)
                     t1 = time.time()
 
                     if not active:
@@ -226,6 +241,8 @@ def main():
                         if traducere and active:
                             send_to_tv(traducere)
                             print(f"[{lang_now.upper()}] ({t1-t0:.2f}s + {t2-t1:.2f}s) {traducere}", flush=True)
+                    else:
+                        send_to_tv("")
             finally:
                 stop_evt.set()
                 stop_ffmpeg()
