@@ -6,9 +6,10 @@ from Components.ActionMap import ActionMap
 from Plugins.Plugin import PluginDescriptor
 from enigma import eTimer
 
-SERVER_IP = "192.168.1.200"  # <-- IP-ul serverului Debian / Linux
+SERVER_IP = "192.168.1.200"  # <-- IP-ul serverului Debian
 CTRL_UDP_PORT = 9877
 SUB_UDP_PORT = 9876
+TIMESHIFT_DELAY = 5  # <-- secunde de întârziere pentru sincronizare (0 = dezactivat)
 
 LANG_LIST = [
     ("Română", "ro"),
@@ -21,6 +22,7 @@ LANG_LIST = [
 ]
 LANG_LABELS = {code: name for name, code in LANG_LIST}
 
+
 class LiveTranslateScreen(Screen):
     skin = """
     <screen name="LiveTranslateScreen" position="40,610" size="1200,110" backgroundColor="transparent" flags="wfNoBorder">
@@ -31,6 +33,8 @@ class LiveTranslateScreen(Screen):
     def __init__(self, session, target_lang="ro"):
         Screen.__init__(self, session)
         self.target_lang = target_lang
+        self.timeshift_started = False
+        self.delay_remaining = TIMESHIFT_DELAY
         label = LANG_LABELS.get(target_lang, target_lang.upper())
         self["subtitle"] = Label(f"LiveTranslate ({label}) — conectez serverul...")
         self["actions"] = ActionMap(["OkCancelActions", "ColorActions"], {
@@ -51,6 +55,54 @@ class LiveTranslateScreen(Screen):
         self.timer = eTimer()
         self.timer.callback.append(self.check_udp)
         self.timer.start(200)
+
+        self.sync_timer = eTimer()
+        self.sync_timer.callback.append(self._sync_tick)
+        if TIMESHIFT_DELAY > 0:
+            self._start_timeshift_delay()
+
+    def _get_infobar(self):
+        try:
+            from Screens.InfoBar import InfoBar
+            return InfoBar.instance
+        except Exception:
+            return None
+
+    def _start_timeshift_delay(self):
+        infobar = self._get_infobar()
+        if not infobar:
+            return
+        try:
+            if hasattr(infobar, "startTimeshift"):
+                infobar.startTimeshift()
+                self.timeshift_started = True
+            if hasattr(infobar, "pauseService"):
+                infobar.pauseService()
+            self["subtitle"].setText(f"Sincronizare Timeshift... {self.delay_remaining}s")
+            self["subtitle"].show()
+            self.sync_timer.start(1000)
+        except Exception:
+            self.timeshift_started = False
+
+    def _sync_tick(self):
+        self.delay_remaining -= 1
+        if self.delay_remaining > 0:
+            self["subtitle"].setText(f"Sincronizare Timeshift... {self.delay_remaining}s")
+            self["subtitle"].show()
+        else:
+            self.sync_timer.stop()
+            infobar = self._get_infobar()
+            if infobar:
+                try:
+                    if hasattr(infobar, "unPauseService"):
+                        infobar.unPauseService()
+                    elif hasattr(infobar, "playpauseService"):
+                        infobar.playpauseService()
+                except Exception:
+                    pass
+            label = LANG_LABELS.get(self.target_lang, self.target_lang.upper())
+            self["subtitle"].setText(f"Sincronizat! ({label})")
+            self["subtitle"].show()
 
     def send_cmd(self, cmd):
         try:
@@ -87,6 +139,8 @@ class LiveTranslateScreen(Screen):
         self.switch_language(choice[1])
 
     def check_udp(self):
+        if self.sync_timer.isActive():
+            return
         latest_text = None
         while True:
             try:
@@ -105,16 +159,27 @@ class LiveTranslateScreen(Screen):
                 self["subtitle"].hide()
 
     def close_plugin(self):
+        self.sync_timer.stop()
+        if self.timeshift_started:
+            infobar = self._get_infobar()
+            if infobar:
+                try:
+                    if hasattr(infobar, "stopTimeshift"):
+                        infobar.stopTimeshift()
+                except Exception:
+                    pass
         self.send_cmd("STOP")
         self.timer.stop()
         self.sock.close()
         self.ctrl_sock.close()
         self.close()
 
+
 def language_selected(session, choice):
     if choice is None:
         return
     session.open(LiveTranslateScreen, choice[1])
+
 
 def main(session, **kwargs):
     session.openWithCallback(
@@ -123,6 +188,7 @@ def main(session, **kwargs):
         title="Alege limba subtitrării:",
         list=LANG_LIST,
     )
+
 
 def Plugins(**kwargs):
     return [
