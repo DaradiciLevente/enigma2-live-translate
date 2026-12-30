@@ -12,12 +12,12 @@ import requests
 from faster_whisper import WhisperModel
 
 # --- CONFIGURARE ---
-BOX_IP = "192.168.1.100"       # IP-ul receiverului Enigma2
-BOX_USER = "root"              # User OpenWebif / Stream
-BOX_PASS = "PAROLA_TA"         # Parola OpenWebif / Stream
-SUB_UDP_PORT = 9876            # Portul pe care ascultă pluginul Enigma2 (subtitrări)
-CTRL_UDP_PORT = 9877           # Portul pe care ascultă serverul Debian (comenzi START/STOP)
-SOURCE_LANG = None             # None = auto-detect (blocat o singură dată per canal)
+BOX_IP = "192.168.1.100"       # <-- IP-ul receptorului Enigma2
+BOX_USER = "root"              # <-- Utilizatorul WebIF / streaming Enigma2
+BOX_PASS = "PAROLA_ENIGMA2"    # <-- Parola receptorului Enigma2
+SUB_UDP_PORT = 9876    # Portul pe care ascultă pluginul Enigma2 (subtitrări)
+CTRL_UDP_PORT = 9877   # Portul pe care ascultă serverul Debian (comenzi START/STOP)
+SOURCE_LANG = None     # None = auto-detect; pune "de", "en", "fr", "ru" pentru viteză maximă
 TARGET_LANG = "ro"
 CHUNK_SECONDS = 5
 SAMPLE_RATE = 16000
@@ -105,15 +105,19 @@ def channel_watcher():
         time.sleep(CHANNEL_CHECK_INTERVAL)
 
 def audio_reader(process, bytes_per_chunk, stop_evt):
-    """Citește non-stop din ffmpeg și păstrează DOAR cel mai nou bloc audio."""
+    """Citește non-stop din ffmpeg și păstrează DOAR cel mai nou bloc audio complet."""
     global latest_audio_chunk
+    buf = bytearray()
     while not stop_evt.is_set() and active:
-        raw = process.stdout.read(bytes_per_chunk)
-        if not raw or len(raw) < bytes_per_chunk:
+        chunk = process.stdout.read(bytes_per_chunk - len(buf))
+        if not chunk:
             break
-        with audio_lock:
-            latest_audio_chunk = raw
-        audio_event.set()
+        buf.extend(chunk)
+        if len(buf) >= bytes_per_chunk:
+            with audio_lock:
+                latest_audio_chunk = bytes(buf[:bytes_per_chunk])
+            audio_event.set()
+            buf.clear()
     audio_event.set()
 
 def build_stream_url(box_ip, ref):
@@ -140,8 +144,8 @@ def main():
     threading.Thread(target=control_listener, daemon=True).start()
     threading.Thread(target=channel_watcher, daemon=True).start()
 
-    print("[INFO] Încarc faster-whisper (base, int8)...", flush=True)
-    model = WhisperModel("base", device="cpu", compute_type="int8", cpu_threads=4)
+    print("[INFO] Încarc faster-whisper (small, int8)...", flush=True)
+    model = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=4)
     bytes_per_chunk = int(SAMPLE_RATE * 2 * CHUNK_SECONDS)
     print("[INFO] Gata! Aștept să pornești pluginul LiveTranslate pe televizor.", flush=True)
 
@@ -185,6 +189,9 @@ def main():
             reader_thread.start()
 
             detected_lang = SOURCE_LANG
+            status_hold_until = 0.0
+            if detected_lang is None and active:
+                send_to_tv("Detectez limba...")
             try:
                 while active:
                     if latest_ref and latest_ref != current_ref:
@@ -220,15 +227,20 @@ def main():
                         vad_parameters=dict(min_silence_duration_ms=500),
                         condition_on_previous_text=False,
                         temperature=0.0,
+                        repetition_penalty=1.2,
                         compression_ratio_threshold=2.0,
                         no_speech_threshold=0.45,
                     )
                     text = " ".join(seg.text.strip() for seg in segments).strip()
-                    if any(b in text.lower() for b in ("thank you for watching", "thanks for watching", "see you next time", "subtitles by", "translated by", "please subscribe", "like and subscribe")) and len(text) < 80:
-                        text = ""
                     if detected_lang is None and text and getattr(info, "language_probability", 0) >= 0.70:
                         detected_lang = info.language
-                        print(f"[INFO] Limbă sursă detectată și blocată: {detected_lang.upper()} ({info.language_probability:.0%})", flush=True)
+                        msg_lang = f"Limbă sursă detectată și blocată: {detected_lang.upper()} ({info.language_probability:.0%})"
+                        print(f"[INFO] {msg_lang}", flush=True)
+                        if active:
+                            send_to_tv(msg_lang)
+                            status_hold_until = time.time() + 1.5
+                    if any(b in text.lower() for b in ("thank you for watching", "thanks for watching", "see you next time", "subtitles by", "translated by", "please subscribe", "like and subscribe")) and len(text) < 80:
+                        text = ""
                     t1 = time.time()
 
                     if not active:
@@ -239,9 +251,12 @@ def main():
                         traducere = translate_text(text, dest_lang=lang_now)
                         t2 = time.time()
                         if traducere and active:
+                            remaining = status_hold_until - time.time()
+                            if remaining > 0:
+                                time.sleep(remaining)
                             send_to_tv(traducere)
                             print(f"[{lang_now.upper()}] ({t1-t0:.2f}s + {t2-t1:.2f}s) {traducere}", flush=True)
-                    else:
+                    elif detected_lang is not None:
                         send_to_tv("")
             finally:
                 stop_evt.set()
