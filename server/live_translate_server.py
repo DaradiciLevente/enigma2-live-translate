@@ -19,7 +19,7 @@ SUB_UDP_PORT = 9876    # Portul pe care ascultă pluginul Enigma2 (subtitrări)
 CTRL_UDP_PORT = 9877   # Portul pe care ascultă serverul Debian (comenzi START/STOP)
 SOURCE_LANG = None     # None = auto-detect; pune "de", "en", "fr", "ru" pentru viteză maximă
 TARGET_LANG = "ro"
-CHUNK_SECONDS = 5
+CHUNK_SECONDS = 6
 SAMPLE_RATE = 16000
 CHANNEL_CHECK_INTERVAL = 2.5
 # -------------------
@@ -224,12 +224,12 @@ def main():
                         task="translate",
                         beam_size=2,
                         vad_filter=True,
-                        vad_parameters=dict(min_silence_duration_ms=500),
+                        vad_parameters=dict(min_silence_duration_ms=600),
                         condition_on_previous_text=False,
                         temperature=0.0,
                         repetition_penalty=1.2,
                         compression_ratio_threshold=2.0,
-                        no_speech_threshold=0.45,
+                        no_speech_threshold=0.55,
                     )
                     text = " ".join(seg.text.strip() for seg in segments).strip()
                     if detected_lang is None and text and getattr(info, "language_probability", 0) >= 0.70:
@@ -239,7 +239,7 @@ def main():
                         if active:
                             send_to_tv(msg_lang)
                             status_hold_until = time.time() + 1.5
-                    if any(b in text.lower() for b in ("thank you for watching", "thanks for watching", "see you next time", "subtitles by", "translated by", "please subscribe", "like and subscribe")) and len(text) < 80:
+                    if any(b in text.lower() for b in ("thank you for watching", "thanks for watching", "see you next time", "subtitles by", "translated by", "please subscribe", "like and subscribe", "amara.org")) and len(text) < 100:
                         text = ""
                     t1 = time.time()
 
