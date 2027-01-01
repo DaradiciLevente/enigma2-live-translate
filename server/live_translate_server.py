@@ -230,7 +230,7 @@ def main():
                         temperature=0.0,
                         repetition_penalty=1.1,
                         compression_ratio_threshold=2.0,
-                        no_speech_threshold=0.55,
+                        no_speech_threshold=0.65,
                     )
                     text = " ".join(seg.text.strip() for seg in segments).strip()
                     if detected_lang is None and text and getattr(info, "language_probability", 0) >= 0.70:
@@ -259,6 +259,7 @@ def main():
                             print(f"[EN] {text}", flush=True)
                             print(f"[{lang_now.upper()}] ({t1-t0:.2f}s + {t2-t1:.2f}s) {traducere}", flush=True)
                     elif detected_lang is not None:
+                        print(f"[SKIP] ({t1-t0:.2f}s) bloc gol / filtrat VAD", flush=True)
                         send_to_tv("")
             finally:
                 stop_evt.set()
