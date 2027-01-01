@@ -9,7 +9,7 @@ from enigma import eTimer
 SERVER_IP = "192.168.1.200"  # <-- IP-ul serverului Debian
 CTRL_UDP_PORT = 9877
 SUB_UDP_PORT = 9876
-TIMESHIFT_DELAY = 5  # <-- secunde de întârziere pentru sincronizare (0 = dezactivat)
+TIMESHIFT_DELAY = 8  # <-- secunde de întârziere pentru sincronizare (0 = dezactivat)
 
 LANG_LIST = [
     ("Română", "ro"),
