@@ -5,14 +5,16 @@ Local, real-time live subtitling and translation for **Enigma2** receivers (test
 ## Features
 
 - **7 Target Languages:** Romanian (`ro`), Hungarian (`hu`), English (`en`), German (`de`), Italian (`it`), French (`fr`), and Polish (`pl`).
-- **Auto Language Detection:** Automatically detects the spoken source language on any TV channel.
+- **Auto Language Detection:** Automatically detects and locks the spoken source language on any TV channel.
 - **Dynamic Switching via Remote:** Change subtitle language on the fly while watching without closing the plugin:
   - **Yellow button:** Opens the language selection menu.
   - **Green button:** Cycles directly to the next language.
-  - **OK / Exit:** Stops live translation and releases the tuner.
+  - **OK / Exit:** Stops live translation, exits timeshift, and releases the tuner.
+- **Automatic Timeshift Sync:** Delays live TV playback (`TIMESHIFT_DELAY = 8` seconds by default) so translated subtitles align naturally with the audio.
+- **Adaptive Subtitle Box:** Automatically resizes the subtitle background box on the TV — compact width and half height for single-line subtitles, full width and height for two-line subtitles.
 - **Low-Latency Streaming:** Reads the latest audio chunk directly via `ffmpeg` (`s16le`, 16 kHz) and discards stale buffers to stay synchronized.
+- **Optimized Local Inference:** Tuned `Faster-Whisper` (`medium`, `int8`, `beam_size=3`, `CHUNK_SECONDS=5`, `without_timestamps=True`, `min_silence_duration_ms=400`, `no_speech_threshold=0.65`, `repetition_penalty=1.1`) running on CPU via `systemd`, with hallucination filtering and `[SKIP]` VAD logging.
 - **Automatic Channel Tracking:** Detects channel changes via Enigma2 WebIF and reconnects automatically.
-- **Lightweight Local Architecture:** Runs on CPU (`int8` quantization) via `systemd` service.
 
 ## Architecture
 
@@ -69,9 +71,9 @@ enigma2-live-translate/
 
 4. Copy `server/live_translate_server.py` to `~/enigma_translate/` and edit the configuration block at the top:
    ```python
-   BOX_IP = "192.168.1.XXX"       # Your Enigma2 receiver IP
+   BOX_IP = "192.168.1.100"       # Your Enigma2 receiver IP
    BOX_USER = "root"              # WebIF / SSH user
-   BOX_PASS = "YOUR_PASSWORD"     # WebIF / SSH password
+   BOX_PASS = "PAROLA_ENIGMA2"    # WebIF / SSH password
    ```
 
 5. Install and enable the `systemd` service:
@@ -89,7 +91,7 @@ enigma2-live-translate/
    ```bash
    mkdir -p /usr/lib/enigma2/python/Plugins/Extensions/LiveTranslate
    ```
-2. Copy `enigma2-plugin/LiveTranslate/plugin.py` into that folder and update `SERVER_IP` to your Debian server's IP address.
+2. Copy `enigma2-plugin/LiveTranslate/plugin.py` into that folder and update `SERVER_IP` to your Debian server's IP address (and optionally adjust `TIMESHIFT_DELAY`, `CHAR_WIDTH_PX`, or `SINGLE_LINE_MAX_CHARS`).
 3. Restart Enigma2:
    ```bash
    killall -9 enigma2
@@ -97,9 +99,9 @@ enigma2-live-translate/
 
 ## Monitoring & Troubleshooting
 
-- **Live translation logs and latency:**
+- **Live translation logs, latency, and VAD skips:**
   ```bash
-  journalctl -u enigma-translate.service -f -o cat | grep -E "^[(RO|HU|EN|DE|IT|FR|PL|CMD)]"
+  journalctl -u enigma-translate.service -f -o cat | grep -E "^\[(RO|HU|EN|DE|IT|FR|PL|CMD|SKIP)\]"
   ```
 - **Check CPU & RAM usage (Whisper + ffmpeg):**
   ```bash
@@ -113,7 +115,8 @@ enigma2-live-translate/
 ## Notes
 
 - Ensure ports **UDP 9876** (subtitles) and **UDP 9877** (control) are allowed on your local network between the server and the receiver.
-- Tested on **Dell OptiPlex (Intel Core i5-8500T, 16 GB RAM, Debian)** and **Amiko Viper 4K (Enigma2)**.
+- Tested on **Dell OptiPlex 7060 (Intel Core i5-8500T, 16 GB RAM, Debian)** and **Amiko Viper 4K (Enigma2)** with ~4.1–5.0s total inference latency per 5s audio chunk.
+- **Tip:** If your server runs a desktop/VNC session, make sure screensavers (like `xscreensaver`) are disabled — background OpenGL screensavers can steal CPU cores and slow down Whisper inference.
 
 ---
 
