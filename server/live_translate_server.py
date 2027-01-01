@@ -224,7 +224,7 @@ def main():
                         task="translate",
                         beam_size=3,
                         vad_filter=True,
-                        vad_parameters=dict(min_silence_duration_ms=600),
+                        vad_parameters=dict(min_silence_duration_ms=350),
                         condition_on_previous_text=False,
                         temperature=0.0,
                         repetition_penalty=1.2,
