@@ -222,7 +222,7 @@ def main():
                         audio_np,
                         language=detected_lang,
                         task="translate",
-                        beam_size=2,
+                        beam_size=3,
                         vad_filter=True,
                         vad_parameters=dict(min_silence_duration_ms=600),
                         condition_on_previous_text=False,
