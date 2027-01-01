@@ -18,6 +18,8 @@ Local, real-time live subtitling and translation for **Enigma2** receivers (test
 
 ## Architecture
 
+![Enigma2 Live Translate Architecture](assets/architecture.jpg)
+
 ```text
 [ Enigma2 Receiver ]  --- HTTP Stream (:8001) --->  [ Debian Server ]
    (LiveTranslate)    <-- Subtitles UDP (:9876) ---   (ffmpeg + Faster-Whisper + Argos Translate)
@@ -28,6 +30,8 @@ Local, real-time live subtitling and translation for **Enigma2** receivers (test
 
 ```text
 enigma2-live-translate/
+├── assets/
+│   └── architecture.jpg
 ├── server/
 │   ├── live_translate_server.py
 │   └── enigma-translate.service
