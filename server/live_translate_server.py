@@ -19,7 +19,7 @@ SUB_UDP_PORT = 9876    # Portul pe care ascultă pluginul Enigma2 (subtitrări)
 CTRL_UDP_PORT = 9877   # Portul pe care ascultă serverul Debian (comenzi START/STOP)
 SOURCE_LANG = None     # None = auto-detect; pune "de", "en", "fr", "ru" pentru viteză maximă
 TARGET_LANG = "ro"
-CHUNK_SECONDS = 6
+CHUNK_SECONDS = 5
 SAMPLE_RATE = 16000
 CHANNEL_CHECK_INTERVAL = 2.5
 # -------------------
@@ -144,8 +144,8 @@ def main():
     threading.Thread(target=control_listener, daemon=True).start()
     threading.Thread(target=channel_watcher, daemon=True).start()
 
-    print("[INFO] Încarc faster-whisper (small, int8)...", flush=True)
-    model = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=4)
+    print("[INFO] Încarc faster-whisper (medium, int8)...", flush=True)
+    model = WhisperModel("medium", device="cpu", compute_type="int8", cpu_threads=4)
     bytes_per_chunk = int(SAMPLE_RATE * 2 * CHUNK_SECONDS)
     print("[INFO] Gata! Aștept să pornești pluginul LiveTranslate pe televizor.", flush=True)
 
@@ -239,7 +239,7 @@ def main():
                         if active:
                             send_to_tv(msg_lang)
                             status_hold_until = time.time() + 1.5
-                    if any(b in text.lower() for b in ("thank you for watching", "thanks for watching", "see you next time", "subtitles by", "translated by", "please subscribe", "like and subscribe", "amara.org")) and len(text) < 100:
+                    if any(b in text.lower() for b in ("thank you for watching", "thanks for watching", "see you next time", "subtitles by", "translated by", "please subscribe", "like and subscribe", "amara.org", "to be continued")) and len(text) < 100:
                         text = ""
                     t1 = time.time()
 
@@ -255,6 +255,7 @@ def main():
                             if remaining > 0:
                                 time.sleep(remaining)
                             send_to_tv(traducere)
+                            print(f"[EN] {text}", flush=True)
                             print(f"[{lang_now.upper()}] ({t1-t0:.2f}s + {t2-t1:.2f}s) {traducere}", flush=True)
                     elif detected_lang is not None:
                         send_to_tv("")
