@@ -9,7 +9,7 @@ from enigma import eTimer, ePoint, eSize
 SERVER_IP = "192.168.1.200"  # <-- IP-ul serverului Debian
 CTRL_UDP_PORT = 9877
 SUB_UDP_PORT = 9876
-TIMESHIFT_DELAY = 8  # <-- secunde de întârziere pentru sincronizare (0 = dezactivat)
+TIMESHIFT_DELAY = 6  # <-- secunde de întârziere pentru sincronizare (0 = dezactivat)
 
 # Dimensiuni bandă subtitrare (în interiorul ecranului 1200x110)
 SUB_MAX_W = 1160
