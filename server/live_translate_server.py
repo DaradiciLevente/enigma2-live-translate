@@ -144,8 +144,8 @@ def main():
     threading.Thread(target=control_listener, daemon=True).start()
     threading.Thread(target=channel_watcher, daemon=True).start()
 
-    print("[INFO] Încarc faster-whisper (medium, int8)...", flush=True)
-    model = WhisperModel("medium", device="cpu", compute_type="int8", cpu_threads=4)
+    print("[INFO] Încarc faster-whisper (small, int8)...", flush=True)
+    model = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=4)
     bytes_per_chunk = int(SAMPLE_RATE * 2 * CHUNK_SECONDS)
     print("[INFO] Gata! Aștept să pornești pluginul LiveTranslate pe televizor.", flush=True)
 
@@ -222,7 +222,7 @@ def main():
                         audio_np,
                         language=detected_lang,
                         task="translate",
-                        beam_size=3,
+                        beam_size=5,
                         vad_filter=True,
                         vad_parameters=dict(min_silence_duration_ms=400),
                         condition_on_previous_text=False,
